@@ -1,4 +1,54 @@
 import { ArtworkSceneType, PuzzleItem } from '../types';
+import balloonsImage from '../assets/images/balony.webp';
+import deskImage from '../assets/images/biurko.webp';
+import treeImage from '../assets/images/drzewo.webp';
+import mountainsImage from '../assets/images/góry.webp';
+import huskyImage from '../assets/images/husky.webp';
+import cliffImage from '../assets/images/klif.webp';
+import trainImage from '../assets/images/kolej.webp';
+import cowsImage from '../assets/images/krowy.webp';
+import foxImage from '../assets/images/lis.webp';
+import cityImage from '../assets/images/miasto.webp';
+import eclipseImage from '../assets/images/planeta.webp';
+import springBirdImage from '../assets/images/ptak.webp';
+import cardinalImage from '../assets/images/ptak-1.webp';
+import desertImage from '../assets/images/pustynia.webp';
+import stairsImage from '../assets/images/schody.webp';
+import turtleImage from '../assets/images/żłow.webp';
+
+const SCENE_IMAGES: Record<ArtworkSceneType, string> = {
+  lotus: springBirdImage,
+  tulips: cardinalImage,
+  cupcakes: deskImage,
+  'lake-rocks': cliffImage,
+  'comic-kart': trainImage,
+  'market-feast': deskImage,
+  orchids: springBirdImage,
+  'rhino-meadow': cowsImage,
+  'ancient-village': cityImage,
+  'city-plaza': cityImage,
+  'vintage-car': trainImage,
+  'autumn-lane': treeImage,
+  'sunset-town': cityImage,
+  'cozy-cafe': deskImage,
+  'river-boats': cityImage,
+  'two-cats': huskyImage,
+  'white-kitties': foxImage,
+  'jungle-gorilla': treeImage,
+  'alpine-peak': mountainsImage,
+  'white-courtyard': stairsImage,
+  'festival-parade': balloonsImage,
+  'gourmet-plates': deskImage,
+  'winter-treats': huskyImage,
+  'retro-camper': trainImage,
+  'wild-horses': cowsImage,
+  'desert-train': desertImage,
+  'sky-acrobats': balloonsImage,
+  'cosmic-nebula': eclipseImage,
+  'stained-glass': cityImage,
+  'coral-reef': turtleImage,
+  'mandala-bloom': cardinalImage,
+};
 
 function mulberry32(a: number) {
   return function () {
@@ -723,14 +773,17 @@ export function renderPuzzleCanvas(
     canvas.height = height;
     const ctx = canvas.getContext('2d')!;
 
+    const drawImageCover = (img: HTMLImageElement) => {
+      const scale = Math.max(width / img.width, height / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    };
+
     if (puzzle.customDataUrl) {
       const img = new Image();
       img.onload = () => {
-        // Cover-fit image cleanly into 4:3 board
-        const scale = Math.max(width / img.width, height / img.height);
-        const dw = img.width * scale;
-        const dh = img.height * scale;
-        ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        drawImageCover(img);
         if (puzzle.customText) {
           drawCustomBannerText(ctx, width, height, puzzle.customText);
         }
@@ -744,11 +797,23 @@ export function renderPuzzleCanvas(
       return;
     }
 
-    drawScene(ctx, width, height, puzzle.scene, puzzle.palette, puzzle.seed);
-    if (puzzle.customText) {
-      drawCustomBannerText(ctx, width, height, puzzle.customText);
-    }
-    resolve(canvas);
+    const img = new Image();
+    img.onload = () => {
+      drawImageCover(img);
+      if (puzzle.customText) {
+        drawCustomBannerText(ctx, width, height, puzzle.customText);
+      }
+      resolve(canvas);
+    };
+    img.onerror = () => {
+      console.error(`Nie udało się załadować obrazu dla sceny "${puzzle.scene}".`);
+      drawScene(ctx, width, height, puzzle.scene, puzzle.palette, puzzle.seed);
+      if (puzzle.customText) {
+        drawCustomBannerText(ctx, width, height, puzzle.customText);
+      }
+      resolve(canvas);
+    };
+    img.src = SCENE_IMAGES[puzzle.scene];
   });
 }
 
@@ -771,6 +836,7 @@ function drawCustomBannerText(
 
 export function getPuzzleThumbnailUrl(puzzle: PuzzleItem): string {
   if (puzzle.customDataUrl) return puzzle.customDataUrl;
+  if (!puzzle.customText) return SCENE_IMAGES[puzzle.scene];
   const key = `${puzzle.id}-${puzzle.scene}-${puzzle.seed}-${puzzle.palette.join(',')}`;
   const existing = thumbCache.get(key);
   if (existing) return existing;
